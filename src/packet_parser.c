@@ -28,6 +28,27 @@ int parse_ipv4(const uint8_t *data, size_t len,
     return 0;
 }
 
+int parse_tcp(const uint8_t *data, size_t len, const struct tcp_header **tcp) {
+    if (len < sizeof(struct tcp_header)) {
+        return -1;
+    }
+    const struct tcp_header *h = (const struct tcp_header *)data;
+    size_t hlen = (size_t)(h->data_offset >> 4) * 4;
+    if (hlen < 20 || hlen > len) {
+        return -1;
+    }
+    *tcp = h;
+    return 0;
+}
+
+int parse_udp(const uint8_t *data, size_t len, const struct udp_header **udp) {
+    if (len < sizeof(struct udp_header)) {
+        return -1;
+    }
+    *udp = (const struct udp_header *)data;
+    return 0;
+}
+
 const char *ethertype_name(uint16_t t) {
     switch (t) {
         case ETHERTYPE_IPV4: return "IPv4";
@@ -55,4 +76,13 @@ void format_ip(uint32_t ip_net_order, char *buf, size_t buflen) {
     struct in_addr addr;
     addr.s_addr = ip_net_order;
     inet_ntop(AF_INET, &addr, buf, buflen);
+}
+
+void format_tcp_flags(uint8_t flags, char *buf, size_t buflen) {
+    snprintf(buf, buflen, "%s%s%s%s%s",
+             (flags & TCP_SYN) ? "S" : "",
+             (flags & TCP_ACK) ? "A" : "",
+             (flags & TCP_FIN) ? "F" : "",
+             (flags & TCP_RST) ? "R" : "",
+             (flags & TCP_PSH) ? "P" : "");
 }

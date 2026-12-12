@@ -70,10 +70,33 @@ int main(int argc, char *argv[]) {
                         format_ip(ip->src_ip, src, sizeof(src));
                         format_ip(ip->dst_ip, dst, sizeof(dst));
 
-                        printf("[%s.%06ld] #%d | %s -> %s | %s | TTL %u | %u bytes\n",
-                               time_buffer, (long)header->ts.tv_usec, packet_count,
-                               src, dst, protocol_name(ip->protocol),
-                               ip->ttl, header->caplen);
+                        const uint8_t *l4 = ip_data + ip_hlen;
+                        size_t l4_len = ip_len - ip_hlen;
+                        const char *proto = protocol_name(ip->protocol);
+
+                        if (ip->protocol == IPPROTO_TCP) {
+                            const struct tcp_header *tcp;
+                            if (parse_tcp(l4, l4_len, &tcp) == 0) {
+                                char flags[8];
+                                format_tcp_flags(tcp->flags, flags, sizeof(flags));
+                                printf("[%s.%06ld] #%d | %s:%u -> %s:%u | TCP [%s] | TTL %u | %u bytes\n",
+                                       time_buffer, (long)header->ts.tv_usec, packet_count,
+                                       src, ntohs(tcp->src_port), dst, ntohs(tcp->dst_port),
+                                       flags, ip->ttl, header->caplen);
+                            }
+                        } else if (ip->protocol == IPPROTO_UDP) {
+                            const struct udp_header *udp;
+                            if (parse_udp(l4, l4_len, &udp) == 0) {
+                                printf("[%s.%06ld] #%d | %s:%u -> %s:%u | UDP | TTL %u | %u bytes\n",
+                                       time_buffer, (long)header->ts.tv_usec, packet_count,
+                                       src, ntohs(udp->src_port), dst, ntohs(udp->dst_port),
+                                       ip->ttl, header->caplen);
+                            }
+                        } else {
+                            printf("[%s.%06ld] #%d | %s -> %s | %s | TTL %u | %u bytes\n",
+                                   time_buffer, (long)header->ts.tv_usec, packet_count,
+                                   src, dst, proto, ip->ttl, header->caplen);
+                        }
                     }
                 } else {
                     printf("[%s.%06ld] #%d | non-IPv4 (0x%04x %s) | %u bytes\n",
