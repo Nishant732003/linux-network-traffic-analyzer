@@ -20,3 +20,8 @@ clean:
 	rm -rf build $(TARGET)
 
 .PHONY: all clean
+
+test: build/packet_parser.o | build
+	$(CC) $(CFLAGS) tests/test_parser.c build/packet_parser.o -o build/test_parser
+	./build/test_parser
+.PHONY: test
