@@ -5,6 +5,7 @@
 #include <signal.h>
 #include <arpa/inet.h>
 #include "packet_parser.h"
+#include "traffic_stats.h"
 
 static volatile sig_atomic_t running = 1;
 
@@ -38,6 +39,9 @@ int main(int argc, char *argv[]) {
 
     signal(SIGINT, handle_sigint);
 
+    struct traffic_stats stats;
+    stats_init(&stats);
+
     struct pcap_pkthdr *header;
     const u_char *packet;
     int packet_count = 0;
@@ -48,6 +52,7 @@ int main(int argc, char *argv[]) {
 
         if (result == 1) {
             packet_count++;
+            stats_record_packet(&stats, header->len);
 
             time_t timestamp = header->ts.tv_sec;
             struct tm *time_info = localtime(&timestamp);
@@ -58,6 +63,7 @@ int main(int argc, char *argv[]) {
             const struct ethernet_header *eth;
             if (parse_ethernet(packet, header->caplen, &eth) == 0) {
                 uint16_t type = ntohs(eth->ethertype);
+                stats_record_l2(&stats, type);
 
                 if (type == ETHERTYPE_IPV4) {
                     const struct ipv4_header *ip;
@@ -66,6 +72,8 @@ int main(int argc, char *argv[]) {
                     size_t ip_len = header->caplen - sizeof(struct ethernet_header);
 
                     if (parse_ipv4(ip_data, ip_len, &ip, &ip_hlen) == 0) {
+                        stats_record_ipv4(&stats, ip->protocol, ip->src_ip, header->len);
+
                         char src[INET_ADDRSTRLEN], dst[INET_ADDRSTRLEN];
                         format_ip(ip->src_ip, src, sizeof(src));
                         format_ip(ip->dst_ip, dst, sizeof(dst));
@@ -77,6 +85,7 @@ int main(int argc, char *argv[]) {
                         if (ip->protocol == IPPROTO_TCP) {
                             const struct tcp_header *tcp;
                             if (parse_tcp(l4, l4_len, &tcp) == 0) {
+                                stats_record_tcp_flags(&stats, tcp->flags);
                                 char flags[8];
                                 format_tcp_flags(tcp->flags, flags, sizeof(flags));
                                 printf("[%s.%06ld] #%d | %s:%u -> %s:%u | TCP [%s] | TTL %u | %u bytes\n",
@@ -115,6 +124,6 @@ int main(int argc, char *argv[]) {
     }
 
     pcap_close(handle);
-    printf("\nTotal packets captured: %d\n", packet_count);
+    stats_print(&stats);
     return EXIT_SUCCESS;
 }
