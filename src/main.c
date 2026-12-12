@@ -6,6 +6,7 @@
 #include <arpa/inet.h>
 #include "packet_parser.h"
 #include "traffic_stats.h"
+#include "detection.h"
 
 static volatile sig_atomic_t running = 1;
 
@@ -41,6 +42,8 @@ int main(int argc, char *argv[]) {
 
     struct traffic_stats stats;
     stats_init(&stats);
+    struct detector det;
+    detector_init(&det);
 
     struct pcap_pkthdr *header;
     const u_char *packet;
@@ -86,6 +89,8 @@ int main(int argc, char *argv[]) {
                             const struct tcp_header *tcp;
                             if (parse_tcp(l4, l4_len, &tcp) == 0) {
                                 stats_record_tcp_flags(&stats, tcp->flags);
+                                if ((tcp->flags & TCP_SYN) && !(tcp->flags & TCP_ACK))
+                                    detector_on_syn(&det, ip->src_ip, ntohs(tcp->dst_port), header->ts.tv_sec);
                                 char flags[8];
                                 format_tcp_flags(tcp->flags, flags, sizeof(flags));
                                 printf("[%s.%06ld] #%d | %s:%u -> %s:%u | TCP [%s] | TTL %u | %u bytes\n",
