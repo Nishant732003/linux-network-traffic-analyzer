@@ -86,3 +86,21 @@ void format_tcp_flags(uint8_t flags, char *buf, size_t buflen) {
              (flags & TCP_RST) ? "R" : "",
              (flags & TCP_PSH) ? "P" : "");
 }
+
+int parse_icmp(const uint8_t *data, size_t len, const struct icmp_header **icmp) {
+    if (len < sizeof(struct icmp_header)) {
+        return -1;
+    }
+    *icmp = (const struct icmp_header *)data;
+    return 0;
+}
+
+const char *icmp_type_name(uint8_t type) {
+    switch (type) {
+        case 0:  return "Echo Reply";
+        case 3:  return "Dest Unreachable";
+        case 8:  return "Echo Request";
+        case 11: return "Time Exceeded";
+        default: return "Other";
+    }
+}

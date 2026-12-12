@@ -67,4 +67,16 @@ void format_mac(const uint8_t mac[ETHER_ADDR_LEN], char *buf, size_t buflen);
 void format_ip(uint32_t ip_net_order, char *buf, size_t buflen);
 void format_tcp_flags(uint8_t flags, char *buf, size_t buflen);
 
+
+struct icmp_header {
+    uint8_t  type;
+    uint8_t  code;
+    uint16_t checksum;
+    uint16_t id;
+    uint16_t seq;
+} __attribute__((packed));
+
+int parse_icmp(const uint8_t *data, size_t len, const struct icmp_header **icmp);
+const char *icmp_type_name(uint8_t type);
+
 #endif
